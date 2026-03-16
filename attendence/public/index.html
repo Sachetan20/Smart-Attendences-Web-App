@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>V-TRACK | BIT Portal</title>
+    <link rel="manifest" href="manifest.json">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    
+    <script src="https://www.gstatic.com/firebasejs/9.0.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.0.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.0.0/firebase-firestore-compat.js"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;800&display=swap');
+        :root { --bit-orange: #c2410c; --bit-dark: #111827; }
+        body { font-family: 'Plus Jakarta Sans', sans-serif; overflow-x: hidden; background: #f9fafb; color: #1f2937; }
+        .hidden { display: none !important; }
+        .bg-bit-main { background: radial-gradient(circle at top right, #450a0a, #111827 60%); position: relative; overflow: hidden; }
+        .glass-card { background: rgba(255, 255, 255, 0.03); backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.1); }
+        .btn-bit { background: var(--bit-orange); transition: 0.3s; color: white; font-weight: 800; border-radius: 1rem; }
+        .sem-card { background: white; border: 2px solid transparent; transition: 0.3s; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 1.5rem; border-radius: 1.5rem; box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1); }
+        .sem-card.active-sem { border-color: var(--bit-orange); background: #fff7ed; }
+        #reader { border-radius: 2rem; overflow: hidden; border: 4px solid var(--bit-orange); background: #000; width: 100%; max-width: 350px; margin: 0 auto; }
+        #welcomeOverlay { position: fixed; inset: 0; background: #111827; z-index: 200; display: flex; flex-direction: column; align-items: center; justify-content: center; transition: 0.8s; }
+        .feed-item { border-left: 4px solid #10b981; animation: slideIn 0.4s ease-out forwards; }
+        @keyframes slideIn { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: translateX(0); } }
+    </style>
+</head>
+<body>
+
+    <div id="welcomeOverlay" class="hidden"><h2 id="welcomeName" class="text-white text-2xl font-bold tracking-tighter uppercase italic">V-TRACK BIT</h2></div>
+
+    <div id="authScreen" class="bg-bit-main min-h-screen flex items-center justify-center p-6 text-white text-center">
+        <div class="glass-card w-full max-w-[400px] rounded-[2.5rem] p-10 shadow-2xl">
+            <h1 class="text-3xl font-extrabold italic tracking-tighter mb-4 uppercase">V-TRACK</h1>
+            <div class="flex bg-white/5 p-1 rounded-xl mb-6">
+                <button onclick="toggleAuth('l')" id="lTab" class="flex-1 py-2 rounded-lg font-bold text-xs bg-white/10">LOGIN</button>
+                <button onclick="toggleAuth('s')" id="sTab" class="flex-1 py-2 rounded-lg font-bold text-xs text-white/30">REGISTER</button>
+            </div>
+            <form id="lForm" class="space-y-4">
+                <input type="email" id="le" placeholder="Email" required class="w-full bg-white/5 border border-white/10 p-4 rounded-2xl outline-none focus:border-orange-500 text-white">
+                <div class="relative">
+                    <input type="password" id="lp" placeholder="Password" required class="w-full bg-white/5 border border-white/10 p-4 rounded-2xl outline-none focus:border-orange-500 text-white">
+                    <button type="button" onclick="togglePasswordVisibility('lp')" class="absolute right-4 top-1/2 -translate-y-1/2 text-white/30"><i class="fa-solid fa-eye" id="lp-icon"></i></button>
+                </div>
+                <div class="text-right px-1"><button type="button" onclick="forgotPassword()" class="text-[10px] font-bold text-orange-400 opacity-60 uppercase">Forgot Password?</button></div>
+                <button type="submit" class="btn-bit w-full py-4 mt-4 shadow-xl uppercase text-sm">Sign In</button>
+            </form>
+            <form id="sForm" class="hidden space-y-3">
+                <input type="text" id="sn" placeholder="Full Name" required class="w-full bg-white/5 border border-white/10 p-3 rounded-xl text-white outline-none">
+                <select id="sr" class="w-full bg-gray-800 border border-white/10 p-3 rounded-xl text-white outline-none"><option value="student">Student</option><option value="staff">Faculty</option></select>
+                <input type="text" id="si" placeholder="USN / ID" required class="w-full bg-white/5 border border-white/10 p-3 rounded-xl text-white">
+                <input type="email" id="se" placeholder="Email" required class="w-full bg-white/5 border border-white/10 p-3 rounded-xl text-white">
+                <div class="relative">
+                    <input type="password" id="sp" placeholder="Password" required class="w-full bg-white/5 border border-white/10 p-3 rounded-xl text-white outline-none">
+                    <button type="button" onclick="togglePasswordVisibility('sp')" class="absolute right-4 top-1/2 -translate-y-1/2 text-white/30"><i class="fa-solid fa-eye" id="sp-icon"></i></button>
+                </div>
+                <button type="submit" class="btn-bit w-full py-4 mt-2 uppercase text-sm">Register</button>
+            </form>
+        </div>
+    </div>
+
+    <div id="dashScreen" class="hidden min-h-screen flex flex-col md:flex-row">
+        <aside class="w-full md:w-64 bg-gray-900 text-white p-8 flex flex-col shadow-xl">
+            <div class="text-xl font-black italic text-orange-500 mb-12 uppercase">V-TRACK</div>
+            <nav class="flex-1 space-y-4">
+                <div class="p-4 rounded-xl bg-orange-500/10 text-orange-500 font-bold text-sm">Dashboard</div>
+                <button id="masterDlBtn" onclick="downloadUltimateExcel()" class="hidden w-full flex items-center gap-4 p-4 rounded-2xl bg-blue-500/10 text-blue-400 font-bold text-sm border border-blue-500/20 hover:bg-blue-500 transition-all text-left">
+                    <i class="fa-solid fa-file-excel"></i> Multi-Sheet Export
+                </button>
+            </nav>
+            <button onclick="handleLogout()" class="p-4 text-red-400 font-bold text-sm text-left">Logout</button>
+        </aside>
+
+        <main class="flex-1 flex flex-col bg-gray-50 text-gray-800">
+            <header class="bg-white p-8 border-b flex justify-between items-center">
+                <div><h2 id="un" class="text-xl font-bold leading-none italic">...</h2><p id="ub" class="text-[10px] font-bold text-orange-600 uppercase mt-2"></p></div>
+                <button id="studentScanBtn" onclick="startStudentScanner()" class="hidden btn-bit px-6 py-3 text-[10px] uppercase shadow-lg"><i class="fa-solid fa-qrcode mr-2"></i>Scan Session</button>
+            </header>
+
+            <div class="p-8 flex-1 overflow-y-auto space-y-10">
+                <div id="semSection">
+                    <h3 class="text-xs font-black text-gray-400 uppercase mb-6 tracking-widest">Select Semester</h3>
+                    <div class="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-9 gap-4">
+                        <div class="sem-card active-sem" onclick="filterSem('all', this)"><span class="text-xs font-bold uppercase">All</span></div>
+                        <script>for(let i=1; i<=8; i++) document.write(`<div class="sem-card" onclick="filterSem('${i}', this)"><span class="text-[10px] text-gray-400 font-bold uppercase">Sem</span><span class="text-xl font-black">${i}</span></div>`);</script>
+                    </div>
+                </div>
+
+                <div class="space-y-8">
+                    <div class="flex justify-between items-center"><h3 class="text-xs font-bold text-gray-400 uppercase tracking-widest">Subject Catalog</h3><button id="staffAddBtn" onclick="oM()" class="hidden btn-bit px-8 py-3 text-xs shadow-lg">+ NEW SUBJECT</button></div>
+                    <div id="sg" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+                </div>
+
+                <div id="studentStats" class="hidden space-y-8">
+                    <div class="bg-white p-8 rounded-[3rem] border shadow-sm max-w-2xl"><canvas id="attendanceChart"></canvas></div>
+                    <div id="historyList" class="space-y-2"></div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <div id="subDetailModal" class="fixed inset-0 bg-gray-900/90 hidden flex items-center justify-center p-6 z-[100] backdrop-blur-xl">
+        <div class="bg-white p-10 rounded-[3rem] w-full max-w-sm text-center shadow-2xl text-gray-900">
+            <h4 id="detSubName" class="font-black text-xl uppercase italic mb-2">Subject</h4>
+            <p id="detSubCode" class="text-[10px] font-bold text-orange-500 mb-8 uppercase">CODE</p>
+            <div class="bg-orange-50 p-8 rounded-2xl mb-8">
+                <span class="text-xs font-bold text-gray-400 uppercase">Total Classes Attended</span>
+                <h1 id="detCount" class="text-7xl font-black text-orange-600 mt-2">0</h1>
+            </div>
+            <button onclick="document.getElementById('subDetailModal').classList.add('hidden')" class="btn-bit w-full py-5 text-xs shadow-xl uppercase">Close Details</button>
+        </div>
+    </div>
+
+    <div id="scannerModal" class="fixed inset-0 bg-gray-900 hidden flex items-center justify-center p-6 z-[110]">
+        <div class="bg-white p-8 rounded-[3rem] w-full max-w-md text-center">
+            <div id="reader"></div>
+            <button onclick="stopScanner()" class="mt-6 text-red-500 font-bold text-xs uppercase">Cancel</button>
+        </div>
+    </div>
+
+    <div id="qm" class="fixed inset-0 bg-gray-900 hidden flex items-center justify-center p-4 z-[80] text-white">
+        <div class="flex flex-col lg:flex-row gap-6 w-full max-w-4xl">
+            <div class="bg-white p-8 rounded-[3rem] text-center flex-1 flex flex-col items-center text-gray-800">
+                <div id="timerBadge" class="bg-red-500 text-white font-bold text-[10px] px-4 py-1 rounded-full mb-6">12s</div>
+                <div id="qrcode" class="mb-6 bg-white p-2 border shadow-sm"></div>
+                <div class="bg-orange-50 w-full rounded-2xl p-8 text-orange-600 font-black text-5xl tracking-tighter" id="otpText">---</div>
+            </div>
+            <div class="bg-white/10 p-8 rounded-[3rem] w-full lg:w-96 flex flex-col border border-white/10 backdrop-blur-xl">
+                <h3 class="text-xs font-bold text-orange-500 uppercase mb-6 tracking-widest text-center">Batch Presence (<span id="verifiedCount">0</span>)</h3>
+                <div id="successFeed" class="flex-1 overflow-y-auto space-y-3 text-[11px] font-bold pr-2 h-72 custom-scrollbar"></div>
+            </div>
+        </div>
+        <button onclick="cQ()" class="fixed top-6 right-6 text-2xl text-white"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+
+    <div id="otpModal" class="fixed inset-0 bg-gray-900/95 hidden flex items-center justify-center p-6 z-[100] backdrop-blur-xl">
+        <div class="bg-white p-10 rounded-[3rem] w-full max-w-xs text-center shadow-2xl text-gray-800">
+            <input type="number" id="otpInput" class="w-full text-center text-5xl font-black text-orange-600 bg-orange-50 rounded-2xl p-6 mb-8 outline-none">
+            <button onclick="verifyAttendance()" class="btn-bit w-full py-5 text-xs shadow-xl uppercase">Confirm</button>
+        </div>
+    </div>
+
+    <div id="sm" class="fixed inset-0 bg-gray-900/60 hidden flex items-center justify-center p-4 z-50 text-gray-900">
+        <div class="bg-white p-10 rounded-[3rem] w-full max-w-md shadow-2xl">
+            <h4 class="font-black text-xl mb-8 uppercase italic">Subject Setup</h4>
+            <div class="space-y-4">
+                <select id="vSe" class="w-full bg-gray-50 border p-4 rounded-2xl font-bold text-sm outline-none focus:border-orange-500"><option value="1">Sem 1</option><option value="2">Sem 2</option><option value="4">Sem 4</option><option value="6">Sem 6</option><option value="8">Sem 8</option></select>
+                <input type="text" id="vsl_input" placeholder="Subject Name" class="w-full bg-gray-50 border p-4 rounded-2xl text-sm font-bold">
+                <input type="text" id="vsl_code" placeholder="Code (e.g. BCS401)" class="w-full bg-gray-50 border p-4 rounded-2xl text-sm font-bold">
+            </div>
+            <div class="flex gap-3 mt-10">
+                <button onclick="document.getElementById('sm').classList.add('hidden')" class="flex-1 text-gray-400 font-bold text-[10px] uppercase">Cancel</button>
+                <button onclick="sS()" class="btn-bit flex-1 py-4 text-[10px] uppercase shadow-xl">Create</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const firebaseConfig = { apiKey: "AIzaSyBDiPMKI_ZZA7fwEcVpNLlVTfeLKzQ4lBA", authDomain: "recoder-b770b.firebaseapp.com", projectId: "recoder-b770b", storageBucket: "recoder-b770b.firebasestorage.app", messagingSenderId: "271584258530", appId: "1:271584258530:web:306b1caecfe107fd6071bb" };
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth(); const db = firebase.firestore();
+        let q, ai, ti, currentOTP, currentScannedData, studentUSN, studentName, userRole, timeLeft = 12, curSubCode, activeListener, html5QrScanner = null, selSem = "all", attendanceChart = null;
+
+        auth.onAuthStateChanged(async (user) => {
+            if (user) {
+                const doc = await db.collection("users").doc(user.uid).get();
+                if (doc.exists) {
+                    const ud = doc.data(); studentUSN = ud.usn; studentName = ud.name; userRole = ud.role;
+                    document.getElementById('welcomeOverlay').classList.remove('hidden');
+                    document.getElementById('welcomeName').innerText = "WELCOME, " + ud.name.toUpperCase();
+                    setTimeout(() => {
+                        document.getElementById('welcomeOverlay').classList.add('hidden');
+                        document.getElementById('authScreen').classList.add('hidden');
+                        document.getElementById('dashScreen').classList.remove('hidden');
+                        document.getElementById('un').innerText = ud.name;
+                        document.getElementById('ub').innerText = ud.role === 'staff' ? 'Faculty Admin' : 'BIT Student Dashboard';
+                        if (ud.role === 'staff') { 
+                            document.getElementById('staffAddBtn').classList.remove('hidden'); 
+                            document.getElementById('masterDlBtn').classList.remove('hidden');
+                        } else { 
+                            document.getElementById('studentScanBtn').classList.remove('hidden'); 
+                            document.getElementById('studentStats').classList.remove('hidden');
+                        }
+                        lS(); 
+                    }, 1500);
+                }
+            } else { document.getElementById('authScreen').classList.remove('hidden'); document.getElementById('dashScreen').classList.add('hidden'); }
+        });
+
+        function lS() {
+            let qry = db.collection("subjects");
+            if(selSem !== "all") qry = qry.where("sem", "==", selSem);
+            qry.onSnapshot(s => {
+                const g = document.getElementById('sg'); g.innerHTML = "";
+                s.forEach(d => {
+                    const sub = d.data(); const isStaff = userRole === 'staff';
+                    g.innerHTML += `<div class="bg-white p-8 rounded-[2.5rem] border shadow-sm group hover:shadow-xl transition-all relative">
+                        ${isStaff ? `<button onclick="deleteSubject('${d.id}')" class="absolute top-6 right-6 text-gray-200 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-all"><i class="fa-solid fa-trash-can"></i></button>` : ''}
+                        <span class="bg-orange-100 text-orange-600 text-[8px] font-black px-3 py-1 rounded-full uppercase mb-4 inline-block italic">Semester ${sub.sem}</span>
+                        <h4 class="font-black text-gray-800 uppercase text-xs mb-8 pr-10">${sub.subjectName}</h4>
+                        <button onclick="${isStaff ? `stS('${sub.subjectCode}')` : `viewSubjectDetail('${sub.subjectName}', '${sub.subjectCode}')`}" class="btn-bit w-full py-4 text-[9px] uppercase tracking-widest shadow-lg">${isStaff ? 'Open Session' : 'View Attendance'}</button></div>`;
+                });
+                if(userRole !== 'staff') updateGeneralChart();
+            });
+        }
+
+        async function viewSubjectDetail(name, code) {
+            const logs = await db.collection("attendance_logs").where("usn", "==", studentUSN).where("subject", "==", code).get();
+            document.getElementById('detSubName').innerText = name; document.getElementById('detSubCode').innerText = code;
+            document.getElementById('detCount').innerText = logs.size; document.getElementById('subDetailModal').classList.remove('hidden');
+        }
+
+        function stS(c) {
+            curSubCode = c; document.getElementById('qm').classList.remove('hidden');
+            const qrc = document.getElementById("qrcode"); qrc.innerHTML = "";
+            q = new QRCode(qrc, { width: 200, height: 200 });
+
+            function startNewBatch(startTime) {
+                if(activeListener) activeListener();
+                activeListener = db.collection("attendance_logs").where("subject", "==", c).where("timestamp", ">=", startTime).orderBy("timestamp", "desc").onSnapshot(snapshot => {
+                    const feed = document.getElementById('successFeed'); document.getElementById('verifiedCount').innerText = snapshot.size;
+                    feed.innerHTML = ""; snapshot.forEach(doc => {
+                        const data = doc.data();
+                        feed.innerHTML += `<div class="bg-white/5 p-4 rounded-xl border-l-4 border-green-500 feed-item flex flex-col"><span class="text-orange-400 font-bold uppercase leading-none">${data.name || 'Student'}</span><span class="text-white opacity-40 text-[9px] mt-1">${data.usn} is Present ✅</span></div>`;
+                    });
+                });
+            }
+
+            function cycle() {
+                const b = Math.floor(Date.now() / 12000); currentOTP = Math.floor(100000 + Math.random() * 900000);
+                document.getElementById('otpText').innerText = currentOTP; q.makeCode(`V_${c}_${b}_${currentOTP}`); timeLeft = 12;
+                startNewBatch(firebase.firestore.Timestamp.fromDate(new Date()));
+            }
+            clearInterval(ai); clearInterval(ti); cycle(); ai = setInterval(cycle, 12000);
+            ti = setInterval(() => { timeLeft--; document.getElementById('timerBadge').innerText = "EXPIRES IN "+timeLeft+"S"; if(timeLeft<=0) timeLeft=12; }, 1000);
+        }
+
+        async function verifyAttendance() {
+            if(document.getElementById('otpInput').value === currentScannedData[3]) {
+                await db.collection("attendance_logs").add({ usn: studentUSN, name: studentName, subject: currentScannedData[1], timestamp: firebase.firestore.FieldValue.serverTimestamp() });
+                alert("Attendance Captured!"); document.getElementById('otpModal').classList.add('hidden'); updateGeneralChart();
+            } else alert("Invalid Verification Code");
+        }
+
+        // Helpers
+        async function sS() { const n = document.getElementById('vsl_input').value; const c = document.getElementById('vsl_code').value; const s = document.getElementById('vSe').value; await db.collection("subjects").add({ subjectName: n, subjectCode: c, staffId: auth.currentUser.uid, sem: s }); document.getElementById('sm').classList.add('hidden'); }
+        async function deleteSubject(id) { if(confirm("Delete Subject?")) await db.collection("subjects").doc(id).delete(); }
+        function startStudentScanner() {
+            document.getElementById('scannerModal').classList.remove('hidden'); if(html5QrScanner) html5QrScanner.clear();
+            html5QrScanner = new Html5Qrcode("reader");
+            html5QrScanner.start({ facingMode: "environment" }, { fps: 20, qrbox: 250 }, (t) => {
+                const p = t.split("_"); if(p[0] === "V") { currentScannedData = p; document.getElementById('otpModal').classList.remove('hidden'); stopScanner(); }
+            });
+        }
+        function stopScanner() { if(html5QrScanner) html5QrScanner.stop().then(() => document.getElementById('scannerModal').classList.add('hidden')); }
+        function togglePasswordVisibility(id) { const i = document.getElementById(id); i.type = i.type === "password" ? "text" : "password"; }
+        async function forgotPassword() { const e = document.getElementById('le').value; if(e) { await auth.sendPasswordResetEmail(e); alert("Link Sent!"); } }
+        function filterSem(sem, el) { selSem = sem; document.querySelectorAll('.sem-card').forEach(c => c.classList.remove('active-sem')); el.classList.add('active-sem'); lS(); }
+        function handleLogout() { auth.signOut().then(() => location.reload()); }
+        function oM() { document.getElementById('sm').classList.remove('hidden'); }
+        function cQ() { document.getElementById('qm').classList.add('hidden'); clearInterval(ai); clearInterval(ti); if(activeListener) activeListener(); }
+        function toggleAuth(t) { document.getElementById('lForm').classList.toggle('hidden', t==='s'); document.getElementById('sForm').classList.toggle('hidden', t==='l'); }
+        async function updateGeneralChart() {
+            const logsSnap = await db.collection("attendance_logs").where("usn", "==", studentUSN).get();
+            const counts = {}; logsSnap.forEach(doc => { const sub = doc.data().subject; counts[sub] = (counts[sub] || 0) + 1; });
+            const ctx = document.getElementById('attendanceChart').getContext('2d');
+            if(attendanceChart) attendanceChart.destroy();
+            attendanceChart = new Chart(ctx, { type: 'bar', data: { labels: Object.keys(counts), datasets: [{ label: 'Sessions', data: Object.values(counts), backgroundColor: '#c2410c', borderRadius: 8 }] } });
+        }
+        async function downloadUltimateExcel() {
+            try {
+                const wb = XLSX.utils.book_new();
+                const subjects = await db.collection("subjects").where("staffId", "==", auth.currentUser.uid).get();
+                const students = await db.collection("users").where("role", "==", "student").get();
+                const logs = await db.collection("attendance_logs").get();
+                subjects.forEach(subDoc => {
+                    const sub = subDoc.data(); const subLogs = logs.docs.filter(doc => doc.data().subject === sub.subjectCode);
+                    const dates = [...new Set(subLogs.map(doc => doc.data().timestamp?.toDate().toLocaleDateString()))].sort((a,b) => new Date(a) - new Date(b));
+                    const report = students.docs.map(sDoc => {
+                        const s = sDoc.data(); const row = { "USN": s.usn, "Name": s.name };
+                        dates.forEach(date => { row[date] = subLogs.some(doc => doc.data().usn === s.usn && doc.data().timestamp?.toDate().toLocaleDateString() === date) ? "P" : "A"; });
+                        return row;
+                    });
+                    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(report), sub.subjectName.substring(0, 30));
+                });
+                XLSX.writeFile(wb, `BIT_Consolidated_Master.xlsx`);
+            } catch (err) { alert(err.message); }
+        }
+        document.getElementById('lForm').addEventListener('submit', async (e) => { e.preventDefault(); await auth.signInWithEmailAndPassword(document.getElementById('le').value, document.getElementById('lp').value); });
+        document.getElementById('sForm').addEventListener('submit', async (e) => { e.preventDefault(); const r = await auth.createUserWithEmailAndPassword(document.getElementById('se').value, document.getElementById('sp').value); await db.collection('users').doc(r.user.uid).set({ name: document.getElementById('sn').value, role: document.getElementById('sr').value, usn: document.getElementById('si').value, email: document.getElementById('se').value }); });
+    </script>
+</body>
+</html>
